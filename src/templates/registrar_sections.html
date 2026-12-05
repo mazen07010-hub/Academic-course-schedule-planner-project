@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h4>Manage Sections (Registrar)</h4>
+<form method="POST" class="row g-2 mb-4">
+  <div class="col-md-3">
+    <select name="course_id" class="form-select">
+      {% for c in courses %}<option value="{{ c.course_id }}">{{ c.course_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2"><input name="semester" class="form-control" value="Fall 2026" required></div>
+  <div class="col-md-1"><input type="number" name="capacity" class="form-control" placeholder="Cap" value="25" required></div>
+  <div class="col-md-1"><input name="room" class="form-control" placeholder="Room" required></div>
+  <div class="col-md-2"><input name="day_of_week" class="form-control" placeholder="Monday" required></div>
+  <div class="col-md-1"><input name="start_time" class="form-control" placeholder="10:00" required></div>
+  <div class="col-md-1"><input name="end_time" class="form-control" placeholder="11:30" required></div>
+  <div class="col-md-1"><button class="btn btn-primary w-100">Add</button></div>
+</form>
+<table class="table table-bordered bg-white">
+  <thead><tr><th>Course</th><th>Semester</th><th>Schedule</th><th>Room</th><th>Capacity</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for s in sections %}
+    <tr>
+      <td>{{ s.course_name }}</td><td>{{ s.semester }}</td>
+      <td>{{ s.day_of_week }} {{ s.start_time }}-{{ s.end_time }}</td>
+      <td>{{ s.room }}</td><td>{{ s.capacity }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('section.delete_section', section_id=s.section_id) }}">
+          <button class="btn btn-sm btn-danger">Remove</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
