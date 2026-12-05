@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h4>Manage Courses (Administrator)</h4>
+<form method="POST" class="row g-2 mb-4 align-items-end">
+  <div class="col-md-4">
+    <label class="form-label">Course Name</label>
+    <input name="course_name" class="form-control" placeholder="e.g. CSAI 301 - Algorithms" required>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label">Credit Hours</label>
+    <input type="number" name="credit_hours" class="form-control" min="1" max="6" required>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label">Prerequisites (Optional — Ctrl+Click for multiple)</label>
+    <select name="prerequisite_ids" class="form-select" multiple size="3">
+      {% for c in courses %}
+        <option value="{{ c.course_id }}">{{ c.course_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <button class="btn btn-primary w-100">Create Course</button>
+  </div>
+</form>
+
+<table class="table table-bordered bg-white">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Course Name</th>
+      <th>Credits</th>
+      <th>Prerequisites</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for c in courses %}
+    <tr>
+      <td>{{ c.course_id }}</td>
+      <td>{{ c.course_name }}</td>
+      <td>{{ c.credit_hours }}</td>
+      <td>{{ c.prerequisites }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('course.delete_course', course_id=c.course_id) }}">
+          <button class="btn btn-sm btn-danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
