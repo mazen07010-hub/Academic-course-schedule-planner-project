@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col-md-4"><div class="card p-3"><strong>GPA:</strong> {{ gpa }}</div></div>
+  <div class="col-md-4"><div class="card p-3"><strong>Registered Credits:</strong> {{ current_credits }} / {{ credit_limit }}</div></div>
+</div>
+
+<h4>Available Sections</h4>
+<form class="d-flex mb-3" method="GET">
+  <input type="text" name="q" value="{{ search }}" class="form-control me-2" placeholder="Search course name...">
+  <button class="btn btn-secondary">Search</button>
+</form>
+<table class="table table-bordered bg-white">
+  <thead><tr><th>Course</th><th>Credits</th><th>Schedule</th><th>Room</th><th>Seats</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for s in sections %}
+    <tr>
+      <td>{{ s.course_name }}</td>
+      <td>{{ s.credit_hours }}</td>
+      <td>{{ s.day_of_week }} {{ s.start_time }} - {{ s.end_time }}</td>
+      <td>{{ s.room }}</td>
+      <td>{{ s.enrolled_count }} / {{ s.capacity }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('registration.register_section', section_id=s.section_id) }}">
+          <button class="btn btn-sm btn-success">Register</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h4 class="mt-4">My Timetable</h4>
+<table class="table table-striped bg-white">
+  <thead><tr><th>Course</th><th>Day</th><th>Time</th><th>Room</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for t in timetable %}
+    <tr>
+      <td>{{ t.course_name }}</td>
+      <td>{{ t.day_of_week }}</td>
+      <td>{{ t.start_time }} - {{ t.end_time }}</td>
+      <td>{{ t.room }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('registration.drop_section', enrollment_id=t.enrollment_id) }}">
+          <button class="btn btn-sm btn-danger">Drop</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h4 class="mt-4">Transcript (Passed Courses)</h4>
+<table class="table table-bordered bg-white">
+  <thead><tr><th>Course</th><th>Credits</th><th>Semester</th><th>Mark</th><th>Grade</th></tr></thead>
+  <tbody>
+  {% for tr in transcript %}
+    <tr>
+      <td>{{ tr.course_name }}</td><td>{{ tr.credit_hours }}</td>
+      <td>{{ tr.semester }}</td><td>{{ tr.grade_mark }}</td><td>{{ tr.grade_letter }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
