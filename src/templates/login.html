@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card mx-auto p-4" style="max-width: 420px;">
+  <h4 class="mb-3">Login</h4>
+  <form method="POST">
+    <div class="mb-3">
+      <label>Role</label>
+      <select name="role" class="form-select">
+        <option value="student">Student</option>
+        <option value="admin">Administrator</option>
+        <option value="registrar">Registrar</option>
+      </select>
+    </div>
+    <div class="mb-3">
+      <label>Email</label>
+      <input type="email" name="email" class="form-control" required>
+    </div>
+    <div class="mb-3">
+      <label>Password</label>
+      <input type="password" name="password" class="form-control" required>
+    </div>
+    <button class="btn btn-primary w-100">Sign In</button>
+  </form>
+</div>
+{% endblock %}
