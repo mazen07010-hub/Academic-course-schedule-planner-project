@@ -22,5 +22,5 @@ and submit grades, while administrators and registrar manage courses, sections.
 - [Software Requirements Specification (SRS)](docs/CSAI203_SRS_202507010.pdf)
 - [System Design Document](docs/CSAI203_Design_202507010.pdf)
 - [core functionality implementation](docs/CSAI203_Phase4_202507010.pdf)
-- [final project report](docs/CSAI203_final%project%report%202507010.pdf)
-- 
+- [final project report](docs/CSAI203_finalprojectreport_202507010.pdf)
+  
