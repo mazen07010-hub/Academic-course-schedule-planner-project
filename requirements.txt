@@ -2,4 +2,5 @@ flask
 mysql-connector-python
 pytest-flask
 pytest
+pytest-cov
 werkzeug
