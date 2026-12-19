@@ -162,13 +162,29 @@ class AcademicRules:
         return "F"
 
     @classmethod
+    def can_retake_for_enhancement(cls, grade_letter):
+        """FR21: Return True if grade is B (3.0) or lower."""
+        if not grade_letter:
+            return False
+        points = cls.GRADE_POINTS.get(grade_letter.strip().upper())
+        return points is not None and points <= cls.GRADE_POINTS["B"]
+
+    @classmethod
     def calculate_gpa(cls, enrollments):
-        total_points = 0.0
-        total_credits = 0
+        best_by_course = {}
+        no_course = []
         for e in enrollments:
             if e.grade_letter in cls.GRADE_POINTS and e.credit_hours:
-                total_points += cls.GRADE_POINTS[e.grade_letter] * e.credit_hours
-                total_credits += e.credit_hours
+                if e.course_id is not None:
+                    prev = best_by_course.get(e.course_id)
+                    if prev is None or cls.GRADE_POINTS[e.grade_letter] > cls.GRADE_POINTS[prev.grade_letter]:
+                        best_by_course[e.course_id] = e
+                else:
+                    no_course.append(e)
+
+        counted = list(best_by_course.values()) + no_course
+        total_points = sum(cls.GRADE_POINTS[e.grade_letter] * e.credit_hours for e in counted)
+        total_credits = sum(e.credit_hours for e in counted)
         if total_credits == 0:
             return None
         return round(total_points / total_credits, 2)
@@ -176,18 +192,43 @@ class AcademicRules:
     @staticmethod
     def credit_hour_limit(cgpa):
         if cgpa is None:
-            return 18  # Standard limit for new students without grades yet
+            return 18
         if cgpa >= 3.0:
             return 21
         elif cgpa >= 2.0:
             return 18
         else:
-            return 12  # Academic probation limit
+            return 12
 
     @staticmethod
-    def sections_conflict(sec_a_days, sec_a_start, sec_a_end, sec_b_days, sec_b_start, sec_b_end):
-        days_a = set(d.strip().lower() for d in (sec_a_days or "").split("/") if d.strip())
-        days_b = set(d.strip().lower() for d in (sec_b_days or "").split("/") if d.strip())
+    def _time_to_minutes(t_str):
+        parts = str(t_str).strip().split(":")
+        if len(parts) < 2:
+            raise ValueError("Invalid time format.")
+        hours = int(parts[0])
+        minutes = int(parts[1])
+        if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+            raise ValueError("Time out of range.")
+        return hours * 60 + minutes
+
+    @classmethod
+    def is_valid_time_range(cls, start_time, end_time):
+        try:
+            return cls._time_to_minutes(start_time) < cls._time_to_minutes(end_time)
+        except (ValueError, TypeError):
+            return False
+
+    @classmethod
+    def sections_conflict(cls, sec_a_days, sec_a_start, sec_a_end, sec_b_days, sec_b_start, sec_b_end):
+        days_a = set(d.strip().lower() for d in (sec_a_days or "").replace(",", "/").split("/") if d.strip())
+        days_b = set(d.strip().lower() for d in (sec_b_days or "").replace(",", "/").split("/") if d.strip())
         if days_a and days_b and days_a.isdisjoint(days_b):
             return False
-        return sec_a_start < sec_b_end and sec_a_end > sec_b_start
+        try:
+            a_start = cls._time_to_minutes(sec_a_start)
+            a_end = cls._time_to_minutes(sec_a_end)
+            b_start = cls._time_to_minutes(sec_b_start)
+            b_end = cls._time_to_minutes(sec_b_end)
+            return a_start < b_end and a_end > b_start
+        except (ValueError, TypeError):
+            return sec_a_start < sec_b_end and sec_a_end > sec_b_start

@@ -1,5 +1,5 @@
 from core.db_singleton import DatabaseConnection
-from models.entities import Section
+from models.entities import Section, AcademicRules
 
 
 class SectionRepository:
@@ -12,6 +12,40 @@ class SectionRepository:
         if self.db is None:
             raise ConnectionError("Cannot connect to MySQL database. Make sure XAMPP/MySQL Server is running.")
         return self.db
+
+    def _check_schedule_conflicts(self, cursor, semester, room, instructor_id,
+                                  days, start_time, end_time, exclude_section_id=None):
+        query = """
+            SELECT section_id, room, instructor_id, days, start_time, end_time
+            FROM sections
+            WHERE LOWER(TRIM(semester)) = LOWER(TRIM(%s))
+        """
+        params = [semester]
+        if exclude_section_id is not None:
+            query += " AND section_id != %s"
+            params.append(int(exclude_section_id))
+
+        cursor.execute(query, tuple(params))
+        rows = cursor.fetchall()
+        target_room = " ".join(str(room).strip().lower().split())
+        inst_id = int(instructor_id) if instructor_id is not None and str(instructor_id).strip() != "" else None
+
+        for row in rows:
+            if AcademicRules.sections_conflict(
+                days, start_time, end_time,
+                row["days"], row["start_time"], row["end_time"]
+            ):
+                existing_room = " ".join(str(row["room"]).strip().lower().split())
+                if target_room == existing_room:
+                    raise ValueError(
+                        f"Hall '{room}' is already booked by Section #{row['section_id']} "
+                        f"({row['days']} {row['start_time']}-{row['end_time']}) in {semester}."
+                    )
+                if inst_id is not None and row["instructor_id"] == inst_id:
+                    raise ValueError(
+                        f"Instructor already has Section #{row['section_id']} "
+                        f"({row['days']} {row['start_time']}-{row['end_time']}) in {semester}."
+                    )
 
     def get_all(self, search="", semester=""):
         db = self._require_db()
@@ -71,48 +105,100 @@ class SectionRepository:
         cursor.close()
         return [Section(**row) for row in rows]
 
-   
     def create(self, course_id, instructor_id, registrar_id, semester,
-            capacity, room, days, start_time, end_time):
+               capacity, room, days, start_time, end_time):
+        semester = (semester or "").strip()
+        room = (room or "").strip()
+        days = (days or "").strip()
+        start_time = (start_time or "").strip()
+        end_time = (end_time or "").strip()
+        inst_id = int(instructor_id) if instructor_id is not None and str(instructor_id).strip() != "" else None
+
+        if not semester:
+            raise ValueError("Semester is required.")
+        if not room:
+            raise ValueError("Room / lecture hall is required.")
+        if not days:
+            raise ValueError("Days are required.")
+        if not AcademicRules.is_valid_time_range(start_time, end_time):
+            raise ValueError("End time must be after start time.")
+        if int(capacity) < 1:
+            raise ValueError("Capacity must be at least 1.")
 
         db = self._require_db()
-        cursor = db.cursor()
+        cursor = db.cursor(dictionary=True)
+        try:
+            self._check_schedule_conflicts(
+                cursor,
+                semester=semester,
+                room=room,
+                instructor_id=inst_id,
+                days=days,
+                start_time=start_time,
+                end_time=end_time,
+            )
 
-        cursor.execute("""
-            SELECT room, instructor_id, days, start_time, end_time
-            FROM sections
-            WHERE semester = %s
-        """, (semester,))
+            cursor.execute("""
+                INSERT INTO sections
+                (course_id, instructor_id, registrar_id, semester, capacity,
+                room, days, start_time, end_time)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                int(course_id),
+                inst_id,
+                registrar_id,
+                semester,
+                int(capacity),
+                room,
+                days,
+                start_time,
+                end_time,
+            ))
 
-        for old_room, old_instructor, old_days, old_start, old_end in cursor.fetchall():
+            db.commit()
+            return cursor.lastrowid
+        finally:
+            cursor.close()
 
-            if days.strip().lower() != str(old_days).strip().lower():
-                continue
+    def update_time(self, section_id, days, start_time, end_time):
+        days = (days or "").strip()
+        start_time = (start_time or "").strip()
+        end_time = (end_time or "").strip()
 
-            overlap = start_time < old_end and end_time > old_start
+        if not days:
+            raise ValueError("Days are required.")
+        if not start_time or not end_time:
+            raise ValueError("Start time and end time are required.")
+        if not AcademicRules.is_valid_time_range(start_time, end_time):
+            raise ValueError("End time must be after start time.")
 
-            if overlap:
-                if room.strip().lower() == str(old_room).strip().lower():
-                    cursor.close()
-                    raise ValueError("Room is already booked at this time!")
+        db = self._require_db()
+        cursor = db.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM sections WHERE section_id = %s", (int(section_id),))
+            existing = cursor.fetchone()
+            if not existing:
+                raise ValueError(f"Section #{section_id} not found.")
 
-                if instructor_id and old_instructor == int(instructor_id):
-                    cursor.close()
-                    raise ValueError("Instructor already has a section at this time!")
+            self._check_schedule_conflicts(
+                cursor,
+                semester=existing["semester"],
+                room=existing["room"],
+                instructor_id=existing["instructor_id"],
+                days=days,
+                start_time=start_time,
+                end_time=end_time,
+                exclude_section_id=section_id,
+            )
 
-        cursor.execute("""
-            INSERT INTO sections
-            (course_id, instructor_id, registrar_id, semester, capacity,
-            room, days, start_time, end_time)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-        """, (int(course_id), int(instructor_id) if instructor_id else None,
-            registrar_id, semester, int(capacity), room, days, start_time, end_time))
-
-        db.commit()
-        new_id = cursor.lastrowid
-        cursor.close()
-        return new_id
-
+            cursor.execute("""
+                UPDATE sections
+                SET days = %s, start_time = %s, end_time = %s
+                WHERE section_id = %s
+            """, (days, start_time, end_time, int(section_id)))
+            db.commit()
+        finally:
+            cursor.close()
 
     def delete(self, section_id):
         db = self._require_db()
@@ -120,4 +206,3 @@ class SectionRepository:
         cursor.execute("DELETE FROM sections WHERE section_id=%s", (section_id,))
         db.commit()
         cursor.close()
-        
