@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h3>Create New Account / Email</h3>
+    <form method="POST" action="{{ url_for('admin.create_user') }}" class="form-stack">
+        <label for="role-select">Account Type / Role *</label>
+        <select id="role-select" name="role" required onchange="toggleDepartmentField()">
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+            <option value="registrar">Registrar</option>
+            <option value="admin">Administrator</option>
+        </select>
+
+        <label>First Name *</label>
+        <input type="text" name="first_name" required>
+
+        <label>Middle Name</label>
+        <input type="text" name="middle_name">
+
+        <label>Last Name *</label>
+        <input type="text" name="last_name" required>
+
+        <label>University Email *</label>
+        <input type="email" name="email" placeholder="name@zewailcity.edu.eg" required>
+
+        <label>Password * (min 4 characters)</label>
+        <input type="password" name="password" minlength="4" required>
+
+        <div id="department-group" style="display: none;">
+            <label>Department (Instructor only)</label>
+            <input type="text" name="department" value="CSAI" placeholder="e.g. CSAI">
+        </div>
+
+        <p style="font-size: 0.85rem; color: #4b5563; margin-top: 10px;">
+            Accounts created by an Administrator are marked as <strong>Verified</strong> immediately and can sign in right away.
+        </p>
+
+        <div style="margin-top: 12px;">
+            <button type="submit">Create Account</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Existing Accounts</h3>
+    <div class="form-row" style="margin-bottom: 12px;">
+        <a class="btn {% if not role_filter %}{% else %}btn-secondary{% endif %}" href="{{ url_for('admin.manage_users') }}">All</a>
+        <a class="btn {% if role_filter == 'student' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('admin.manage_users', role='student') }}">Students</a>
+        <a class="btn {% if role_filter == 'instructor' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('admin.manage_users', role='instructor') }}">Instructors</a>
+        <a class="btn {% if role_filter == 'registrar' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('admin.manage_users', role='registrar') }}">Registrars</a>
+        <a class="btn {% if role_filter == 'admin' %}{% else %}btn-secondary{% endif %}" href="{{ url_for('admin.manage_users', role='admin') }}">Administrators</a>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Role</th>
+                <th>ID</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Details</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td><span class="badge badge-role-{{ u.role }}">{{ u.role_label }}</span></td>
+                <td>#{{ u.id }}</td>
+                <td><strong>{{ u.full_name }}</strong></td>
+                <td>{{ u.email }}</td>
+                <td>
+                    {% if u.role == 'instructor' %}
+                        Dept: {{ u.department }}
+                    {% elif u.role == 'student' %}
+                        Earned: {{ u.earned_credit_hours }} cr
+                    {% else %}
+                        &mdash;
+                    {% endif %}
+                </td>
+                <td>
+                    {% if u.is_verified %}
+                        <span class="badge badge-pass">Verified</span>
+                    {% else %}
+                        <span class="badge badge-enrolled">Pending</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">No accounts found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+function toggleDepartmentField() {
+    var role = document.getElementById("role-select").value;
+    document.getElementById("department-group").style.display = (role === "instructor") ? "block" : "none";
+}
+toggleDepartmentField();
+</script>
+{% endblock %}
