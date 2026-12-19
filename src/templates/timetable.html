@@ -55,6 +55,9 @@
 
 <div class="card">
     <h2>Search &amp; Register for Course Sections</h2>
+    <p style="font-size: 0.88rem; color: #4b5563; margin-top: 0;">
+        You may register in only one section per course. Courses graded <strong>B or lower</strong> can be retaken for grade enhancement; only the highest grade counts toward your CGPA.
+    </p>
     <form method="GET" class="form-row">
         <input type="text" name="q" value="{{ search }}" placeholder="Search course, room, or semester..." style="min-width: 280px;">
         <button type="submit">Search</button>
@@ -78,7 +81,12 @@
             </tr>
         </thead>
         <tbody>
+            {% set sec_map = enrolled_section_map or {} %}
+            {% set grade_map = best_grades or {} %}
+            {% set enh_set = enhanceable_courses or () %}
             {% for s in sections %}
+            {% set enrolled_sec_id = sec_map.get(s.course_id) %}
+            {% set best_grade = grade_map.get(s.course_id) %}
             <tr>
                 <td>#{{ s.section_id }}</td>
                 <td><strong>{{ s.course_name }}</strong></td>
@@ -89,9 +97,21 @@
                 <td>{{ s.room }}</td>
                 <td>{{ s.seats_remaining }} / {{ s.capacity }}</td>
                 <td>
-                    <form method="POST" action="{{ url_for('registration.enroll', section_id=s.section_id) }}">
-                        <button type="submit">Register</button>
-                    </form>
+                    {% if enrolled_sec_id == s.section_id %}
+                        <span class="badge badge-enrolled">Registered</span>
+                    {% elif enrolled_sec_id is not none %}
+                        <button type="button" class="btn-secondary" disabled title="Already enrolled in Section #{{ enrolled_sec_id }} of this course">Enrolled (#{{ enrolled_sec_id }})</button>
+                    {% elif best_grade is not none and s.course_id in enh_set %}
+                        <form method="POST" action="{{ url_for('registration.enroll', section_id=s.section_id) }}">
+                            <button type="submit">{% if best_grade == 'F' %}Retake (F){% else %}Enhance ({{ best_grade }}){% endif %}</button>
+                        </form>
+                    {% elif best_grade is not none %}
+                        <span class="badge badge-pass">Passed ({{ best_grade }})</span>
+                    {% else %}
+                        <form method="POST" action="{{ url_for('registration.enroll', section_id=s.section_id) }}">
+                            <button type="submit">Register</button>
+                        </form>
+                    {% endif %}
                 </td>
             </tr>
             {% else %}

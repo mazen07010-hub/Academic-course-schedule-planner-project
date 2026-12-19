@@ -21,6 +21,16 @@ def timetable():
     credit_limit = AcademicRules.credit_hour_limit(cgpa)
     registered_credits = sum(e.credit_hours for e in enrollments)
 
+    enrolled_section_map = {
+        e.course_id: e.section_id for e in enrollments if e.course_id is not None
+    }
+    best_grades = enroll_repo.get_best_grades_map(student_id)
+    enhanceable_courses = {
+        course_id
+        for course_id, letter in best_grades.items()
+        if AcademicRules.can_retake_for_enhancement(letter)
+    }
+
     available_sections = sec_repo.get_all(search=search)
 
     return render_template(
@@ -30,6 +40,9 @@ def timetable():
         cgpa=cgpa,
         credit_limit=credit_limit,
         registered_credits=registered_credits,
+        enrolled_section_map=enrolled_section_map,
+        best_grades=best_grades,
+        enhanceable_courses=enhanceable_courses,
         search=search
     )
 
@@ -46,15 +59,33 @@ def enroll(section_id):
         flash("Selected section does not exist.", "danger")
         return redirect(url_for("registration.timetable"))
 
-
     existing = enroll_repo.is_already_enrolled_or_passed(student_id, section.course_id)
+    is_enhancement = False
+    prev_grade = None
+
     if existing == "Enrolled":
-        flash(f"You are already enrolled in {section.course_name}.", "warning")
-        return redirect(url_for("registration.timetable"))
-    if existing == "Passed":
-        flash(f"You have already passed {section.course_name}.", "warning")
+        enrolled_sec_id = enroll_repo.get_enrolled_section_for_course(student_id, section.course_id)
+        if enrolled_sec_id is not None:
+            flash(
+                f"You are already enrolled in {section.course_name} (Section #{enrolled_sec_id}). "
+                "Drop it first if you want to switch sections.",
+                "warning"
+            )
+        else:
+            flash(f"You are already enrolled in {section.course_name}.", "warning")
         return redirect(url_for("registration.timetable"))
 
+    if existing == "Passed":
+        prev_grade = enroll_repo.get_best_grade_for_course(student_id, section.course_id)
+        if AcademicRules.can_retake_for_enhancement(prev_grade):
+            is_enhancement = True
+        else:
+            flash(
+                f"You have already passed {section.course_name} with grade {prev_grade}. "
+                "Only courses graded B or lower can be retaken for enhancement.",
+                "warning"
+            )
+            return redirect(url_for("registration.timetable"))
 
     missing_prereqs = enroll_repo.get_missing_prerequisites(student_id, section.course_id)
     if missing_prereqs:
@@ -64,21 +95,18 @@ def enroll(section_id):
         )
         return redirect(url_for("registration.timetable"))
 
-
     if not enroll_repo.has_seat_available(section_id, section.capacity):
         flash(f"Cannot register: no seats remaining in {section.course_name} (Section #{section_id}).", "danger")
         return redirect(url_for("registration.timetable"))
-
 
     conflict = enroll_repo.find_time_conflict(student_id, section)
     if conflict:
         flash(
             f"Schedule Conflict with {conflict.course_name} ({conflict.days} {conflict.start_time}-{conflict.end_time}). "
-            f"Please choose another section or contact your Academic Advisor to resolve this conflict.",
+            "Please choose another section or contact your Academic Advisor to resolve this conflict.",
             "danger"
         )
         return redirect(url_for("registration.timetable"))
-
 
     transcript = enroll_repo.get_student_transcript(student_id)
     cgpa = AcademicRules.calculate_gpa(transcript)
@@ -94,8 +122,23 @@ def enroll(section_id):
         )
         return redirect(url_for("registration.timetable"))
 
-    enroll_repo.enroll(student_id, section_id)
-    flash(f"Successfully registered for {section.course_name} ({section.days} {section.start_time}-{section.end_time})!", "success")
+    try:
+        enroll_repo.enroll(student_id, section_id)
+    except ValueError as e:
+        flash(str(e), "danger")
+        return redirect(url_for("registration.timetable"))
+
+    if is_enhancement:
+        flash(
+            f"Registered to enhance {section.course_name} (current best: {prev_grade}) — "
+            f"{section.days} {section.start_time}-{section.end_time}!",
+            "success"
+        )
+    else:
+        flash(
+            f"Successfully registered for {section.course_name} ({section.days} {section.start_time}-{section.end_time})!",
+            "success"
+        )
     return redirect(url_for("registration.timetable"))
 
 

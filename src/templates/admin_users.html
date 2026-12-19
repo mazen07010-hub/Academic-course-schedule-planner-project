@@ -23,8 +23,11 @@
         <label>University Email *</label>
         <input type="email" name="email" placeholder="name@zewailcity.edu.eg" required>
 
-        <label>Password * (min 4 characters)</label>
-        <input type="password" name="password" minlength="4" required>
+        <label>Password *</label>
+        <input type="password" name="password" minlength="4" placeholder="e.g. Pass@123" title="At least 4 characters, including a letter, a number, and a special character." required>
+        <small style="display: block; font-size: 0.82rem; color: #4b5563; margin-top: 4px;">
+            Must be at least 4 characters and contain a letter, a number, and a special character (e.g. !@#$%^&amp;*).
+        </small>
 
         <div id="department-group" style="display: none;">
             <label>Department (Instructor only)</label>
