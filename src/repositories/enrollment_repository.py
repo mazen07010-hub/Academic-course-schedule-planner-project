@@ -75,6 +75,55 @@ class EnrollmentRepository:
         cursor.close()
         return row[0] if row else None
 
+    def get_enrolled_section_for_course(self, student_id, course_id):
+        db = self._require_db()
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT e.section_id
+            FROM enrollments e
+            JOIN sections s ON e.section_id = s.section_id
+            WHERE e.student_id=%s AND s.course_id=%s AND e.status='Enrolled'
+            LIMIT 1
+        """, (student_id, course_id))
+        rows = cursor.fetchall()
+        cursor.close()
+        return rows[0][0] if rows else None
+
+    def get_enrolled_course_ids(self, student_id):
+        db = self._require_db()
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT DISTINCT s.course_id
+            FROM enrollments e
+            JOIN sections s ON e.section_id = s.section_id
+            WHERE e.student_id=%s AND e.status='Enrolled'
+        """, (student_id,))
+        course_ids = {row[0] for row in cursor.fetchall()}
+        cursor.close()
+        return course_ids
+
+    def get_best_grades_map(self, student_id):
+        db = self._require_db()
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT s.course_id, e.grade_letter
+            FROM enrollments e
+            JOIN sections s ON e.section_id = s.section_id
+            WHERE e.student_id=%s AND e.grade_letter IS NOT NULL
+        """, (student_id,))
+        rows = cursor.fetchall()
+        cursor.close()
+        best = {}
+        for course_id, letter in rows:
+            if letter in AcademicRules.GRADE_POINTS:
+                prev = best.get(course_id)
+                if prev is None or AcademicRules.GRADE_POINTS[letter] > AcademicRules.GRADE_POINTS[prev]:
+                    best[course_id] = letter
+        return best
+
+    def get_best_grade_for_course(self, student_id, course_id):
+        return self.get_best_grades_map(student_id).get(course_id)
+
     def has_seat_available(self, section_id, capacity):
         db = self._require_db()
         cursor = db.cursor()
@@ -130,6 +179,22 @@ class EnrollmentRepository:
     def enroll(self, student_id, section_id):
         db = self._require_db()
         cursor = db.cursor()
+        cursor.execute("SELECT course_id FROM sections WHERE section_id=%s", (section_id,))
+        sec_rows = cursor.fetchall()
+        if sec_rows:
+            course_id = sec_rows[0][0]
+            cursor.execute("""
+                SELECT e.section_id FROM enrollments e
+                JOIN sections s ON e.section_id = s.section_id
+                WHERE e.student_id=%s AND s.course_id=%s AND e.status='Enrolled'
+                LIMIT 1
+            """, (student_id, course_id))
+            existing_rows = cursor.fetchall()
+            if existing_rows:
+                cursor.close()
+                raise ValueError(
+                    f"Cannot register: you are already enrolled in Section #{existing_rows[0][0]} of this course."
+                )
         cursor.execute(
             "INSERT INTO enrollments (student_id, section_id, status) VALUES (%s, %s, 'Enrolled')",
             (student_id, section_id)
@@ -169,11 +234,14 @@ class EnrollmentRepository:
         )
 
         cursor.execute("""
-            SELECT COALESCE(SUM(c.credit_hours), 0) AS total_earned
-            FROM enrollments e
-            JOIN sections s ON e.section_id = s.section_id
-            JOIN courses c ON s.course_id = c.course_id
-            WHERE e.student_id=%s AND e.status='Passed'
+            SELECT COALESCE(SUM(credit_hours), 0) AS total_earned
+            FROM (
+                SELECT DISTINCT s.course_id, c.credit_hours
+                FROM enrollments e
+                JOIN sections s ON e.section_id = s.section_id
+                JOIN courses c ON s.course_id = c.course_id
+                WHERE e.student_id=%s AND e.status='Passed'
+            ) AS passed_courses
         """, (student_id,))
         earned = cursor.fetchone()["total_earned"]
         cursor.execute(
@@ -183,4 +251,3 @@ class EnrollmentRepository:
         db.commit()
         cursor.close()
         return letter, status
-    # helloo
