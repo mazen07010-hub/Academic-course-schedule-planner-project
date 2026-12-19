@@ -21,7 +21,10 @@
         <label>Current Password</label>
         <input type="password" name="current_password" required>
         <label>New Password</label>
-        <input type="password" name="new_password" required>
+        <input type="password" name="new_password" minlength="4" placeholder="e.g. Pass@123" title="At least 4 characters, including a letter, a number, and a special character." required>
+        <small style="display: block; font-size: 0.82rem; color: #4b5563; margin-top: 4px;">
+            Must be at least 4 characters and contain a letter, a number, and a special character (e.g. !@#$%^&amp;*).
+        </small>
         <div style="margin-top: 14px;">
             <button type="submit">Update Password</button>
         </div>

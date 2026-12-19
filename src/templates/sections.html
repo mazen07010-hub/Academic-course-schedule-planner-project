@@ -13,7 +13,10 @@
 
 {% if session.get('role') == 'registrar' %}
 <div class="card">
-    <h3>Add New Section (FR4)</h3>
+    <h3>Add New Section (FR4 / FR23)</h3>
+    <p style="font-size: 0.88rem; color: #4b5563; margin-top: 0;">
+        Hall and instructor schedules are checked automatically to prevent overlapping sections in the same semester.
+    </p>
     <form method="POST" action="{{ url_for('section.create_section') }}" class="form-row">
         <select name="course_id" required>
             {% for c in courses %}
@@ -32,6 +35,7 @@
         <select name="days">
             <option value="Sun/Tue">Sun/Tue</option>
             <option value="Mon/Wed">Mon/Wed</option>
+            <option value="Sun/Tue/Thu">Sun/Tue/Thu</option>
             <option value="Thu">Thu</option>
         </select>
         <input type="time" name="start_time" value="10:00" required>
@@ -56,6 +60,7 @@
             </tr>
         </thead>
         <tbody>
+            {% set preset_days = ['Sun/Tue', 'Mon/Wed', 'Sun/Tue/Thu', 'Thu'] %}
             {% for s in sections %}
             <tr>
                 <td>#{{ s.section_id }}</td>
@@ -67,6 +72,19 @@
                 <td>{{ s.enrolled_count }} / {{ s.capacity }} ({{ s.seats_remaining }} left)</td>
                 {% if session.get('role') == 'registrar' %}
                 <td>
+                    <form method="POST" action="{{ url_for('section.update_section_time', section_id=s.section_id) }}" class="form-row" style="margin-bottom: 6px;">
+                        <select name="days" required>
+                            {% if s.days not in preset_days %}
+                                <option value="{{ s.days }}" selected>{{ s.days }}</option>
+                            {% endif %}
+                            {% for d in preset_days %}
+                                <option value="{{ d }}" {% if s.days == d %}selected{% endif %}>{{ d }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="time" name="start_time" value="{{ s.start_time }}" required>
+                        <input type="time" name="end_time" value="{{ s.end_time }}" required>
+                        <button type="submit" class="btn-secondary">Update Time</button>
+                    </form>
                     <form method="POST" action="{{ url_for('section.delete_section', section_id=s.section_id) }}" onsubmit="return confirm('Remove this section?');">
                         <button type="submit" class="btn-danger">Remove</button>
                     </form>
@@ -74,7 +92,7 @@
                 {% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="8">No sections found.</td></tr>
+            <tr><td colspan="{% if session.get('role') == 'registrar' %}8{% else %}7{% endif %}">No sections found.</td></tr>
             {% endfor %}
         </tbody>
     </table>
