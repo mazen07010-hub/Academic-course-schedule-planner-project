@@ -1,107 +1,109 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from repositories.repository_factory import RepositoryFactory
-from models.entities import AcademicCalculator
+from models.entities import AcademicRules
+from controllers.auth_controller import role_required
 
-registration_bp = Blueprint("registration", __name__, url_prefix="/student")
+registration_bp = Blueprint("registration", __name__, url_prefix="/registration")
 
 
-@registration_bp.route("/dashboard")
-def dashboard():
-    if session.get("role") != "student":
-        return redirect(url_for("auth.login"))
-
+@registration_bp.route("/timetable")
+@role_required("student")
+def timetable():
     student_id = session["user_id"]
     search = request.args.get("q", "").strip()
 
-    section_repo = RepositoryFactory.get_repository("section")
     enroll_repo = RepositoryFactory.get_repository("enrollment")
+    sec_repo = RepositoryFactory.get_repository("section")
 
-    sections = section_repo.get_all(search=search or None)
-    timetable = enroll_repo.get_student_timetable(student_id)
+    enrollments = enroll_repo.get_student_timetable(student_id)
     transcript = enroll_repo.get_student_transcript(student_id)
+    cgpa = AcademicRules.calculate_gpa(transcript)
+    credit_limit = AcademicRules.credit_hour_limit(cgpa)
+    registered_credits = sum(e.credit_hours for e in enrollments)
 
-    gpa = AcademicCalculator.calculate_gpa(transcript)
-    credit_limit = AcademicCalculator.max_credit_limit(gpa)
-    current_credits = sum(item["credit_hours"] for item in timetable)
+    available_sections = sec_repo.get_all(search=search)
 
     return render_template(
-        "student_dashboard.html",
-        sections=sections,
-        timetable=timetable,
-        transcript=transcript,
-        gpa=gpa,
+        "timetable.html",
+        enrollments=enrollments,
+        sections=available_sections,
+        cgpa=cgpa,
         credit_limit=credit_limit,
-        current_credits=current_credits,
-        search=search,
+        registered_credits=registered_credits,
+        search=search
     )
 
 
-@registration_bp.route("/register/<int:section_id>", methods=["POST"])
-def register_section(section_id):
-    if session.get("role") != "student":
-        return redirect(url_for("auth.login"))
-
+@registration_bp.route("/enroll/<int:section_id>", methods=["POST"])
+@role_required("student")
+def enroll(section_id):
     student_id = session["user_id"]
-    section_repo = RepositoryFactory.get_repository("section")
     enroll_repo = RepositoryFactory.get_repository("enrollment")
+    sec_repo = RepositoryFactory.get_repository("section")
+    section = sec_repo.get_by_id(section_id)
 
-    section = section_repo.get_by_id(section_id)
     if not section:
-        flash("Section not found.", "danger")
-        return redirect(url_for("registration.dashboard"))
+        flash("Selected section does not exist.", "danger")
+        return redirect(url_for("registration.timetable"))
 
-    timetable = enroll_repo.get_student_timetable(student_id)
+
+    existing = enroll_repo.is_already_enrolled_or_passed(student_id, section.course_id)
+    if existing == "Enrolled":
+        flash(f"You are already enrolled in {section.course_name}.", "warning")
+        return redirect(url_for("registration.timetable"))
+    if existing == "Passed":
+        flash(f"You have already passed {section.course_name}.", "warning")
+        return redirect(url_for("registration.timetable"))
+
+
+    missing_prereqs = enroll_repo.get_missing_prerequisites(student_id, section.course_id)
+    if missing_prereqs:
+        flash(
+            f"Cannot register: missing required prerequisite(s): {', '.join(missing_prereqs)}.",
+            "danger"
+        )
+        return redirect(url_for("registration.timetable"))
+
+
+    if not enroll_repo.has_seat_available(section_id, section.capacity):
+        flash(f"Cannot register: no seats remaining in {section.course_name} (Section #{section_id}).", "danger")
+        return redirect(url_for("registration.timetable"))
+
+
+    conflict = enroll_repo.find_time_conflict(student_id, section)
+    if conflict:
+        flash(
+            f"Schedule Conflict with {conflict.course_name} ({conflict.days} {conflict.start_time}-{conflict.end_time}). "
+            f"Please choose another section or contact your Academic Advisor to resolve this conflict.",
+            "danger"
+        )
+        return redirect(url_for("registration.timetable"))
+
+
     transcript = enroll_repo.get_student_transcript(student_id)
+    cgpa = AcademicRules.calculate_gpa(transcript)
+    credit_limit = AcademicRules.credit_hour_limit(cgpa)
+    current_credits = enroll_repo.get_registered_credit_hours(student_id, semester=section.semester)
+    new_total = current_credits + (section.credit_hours or 0)
 
-    # 1. Check duplicate course registration
-    if any(t["course_id"] == section.course_id for t in timetable):
-        flash("You are already enrolled in this course.", "danger")
-        return redirect(url_for("registration.dashboard"))
-
-    # Block re-enrollment if already passed with B or higher
-    if enroll_repo.has_passed_with_b_or_higher(student_id, section.course_id):
-        flash("You already passed this course with a grade of B or higher and cannot retake it.", "danger")
-        return redirect(url_for("registration.dashboard"))
-
-    # 2. Check seat availability (FR16)
-    if section.enrolled_count >= section.capacity:
-        flash("No seats available in this section.", "danger")
-        return redirect(url_for("registration.dashboard"))
-
-    # 3. Check prerequisites (FR14)
-    passed_ids = {t["course_id"] for t in transcript}
-    required_prereqs = enroll_repo.get_prerequisites(section.course_id)
-    if not all(pid in passed_ids for pid in required_prereqs):
-        flash("Prerequisite not met for this course.", "danger")
-        return redirect(url_for("registration.dashboard"))
-
-    # 4. Check schedule conflict (FR15)
-    for item in timetable:
-        if item["day_of_week"] == section.day_of_week:
-            if not (section.end_time <= item["start_time"] or section.start_time >= item["end_time"]):
-                flash(
-                    f"Time conflict with {item['course_name']} ({item['start_time']}-{item['end_time']}). Consult your advisor.",
-                    "danger",
-                )
-                return redirect(url_for("registration.dashboard"))
-
-    # 5. Check credit hour limit (FR13 & FR19)
-    gpa = AcademicCalculator.calculate_gpa(transcript)
-    limit = AcademicCalculator.max_credit_limit(gpa)
-    current_credits = sum(t["credit_hours"] for t in timetable)
-    if current_credits + section.credit_hours > limit:
-        flash(f"Exceeds your credit hour limit ({limit} credits).", "danger")
-        return redirect(url_for("registration.dashboard"))
+    if new_total > credit_limit:
+        flash(
+            f"Cannot register: registering adds {section.credit_hours} cr (total {new_total} cr), "
+            f"exceeding your GPA-based credit hour limit of {credit_limit} cr.",
+            "danger"
+        )
+        return redirect(url_for("registration.timetable"))
 
     enroll_repo.enroll(student_id, section_id)
-    flash(f"Successfully registered for {section.course_name}.", "success")
-    return redirect(url_for("registration.dashboard"))
+    flash(f"Successfully registered for {section.course_name} ({section.days} {section.start_time}-{section.end_time})!", "success")
+    return redirect(url_for("registration.timetable"))
 
 
 @registration_bp.route("/drop/<int:enrollment_id>", methods=["POST"])
-def drop_section(enrollment_id):
-    if session.get("role") != "student":
-        return redirect(url_for("auth.login"))
-    RepositoryFactory.get_repository("enrollment").drop(session["user_id"], enrollment_id)
-    flash("Course dropped from your timetable.", "info")
-    return redirect(url_for("registration.dashboard"))
+@role_required("student")
+def drop(enrollment_id):
+    student_id = session["user_id"]
+    enroll_repo = RepositoryFactory.get_repository("enrollment")
+    enroll_repo.drop(enrollment_id, student_id)
+    flash("Course section dropped from your timetable.", "info")
+    return redirect(url_for("registration.timetable"))
