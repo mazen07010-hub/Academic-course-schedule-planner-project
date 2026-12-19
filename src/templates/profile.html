@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h2>My Profile</h2>
+    <p>
+        <strong>Name:</strong> {{ user.first_name }}{% if user.middle_name %} {{ user.middle_name }}{% endif %} {{ user.last_name }}
+        &nbsp;|&nbsp; <strong>Email:</strong> {{ user.email }}
+        &nbsp;|&nbsp; <strong>Role:</strong> {{ user.role|capitalize }}
+        {% if user.role == 'student' %}
+            &nbsp;|&nbsp; <strong>Earned Credits:</strong> {{ user.earned_credit_hours }}
+        {% elif user.role == 'instructor' %}
+            &nbsp;|&nbsp; <strong>Department:</strong> {{ user.department }}
+        {% endif %}
+    </p>
+</div>
+
+<div class="card" style="max-width: 480px;">
+    <h3>Change Password</h3>
+    <form method="POST" class="form-stack">
+        <input type="hidden" name="action" value="change_password">
+        <label>Current Password</label>
+        <input type="password" name="current_password" required>
+        <label>New Password</label>
+        <input type="password" name="new_password" required>
+        <div style="margin-top: 14px;">
+            <button type="submit">Update Password</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
