@@ -1,4 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
+from models.entities import AcademicRules
 from repositories.repository_factory import RepositoryFactory
 from controllers.auth_controller import login_required, role_required
 
@@ -29,7 +30,13 @@ def create_section():
     start_time = request.form.get("start_time", "").strip()
     end_time = request.form.get("end_time", "").strip()
 
-    if start_time >= end_time:
+    try:
+        capacity = int(request.form.get("capacity", "0"))
+    except ValueError:
+        flash("Capacity must be a valid whole number.", "danger")
+        return redirect(url_for("section.list_sections"))
+
+    if not AcademicRules.is_valid_time_range(start_time, end_time):
         flash("End time must be after start time.", "danger")
         return redirect(url_for("section.list_sections"))
 
@@ -38,16 +45,40 @@ def create_section():
             course_id=request.form["course_id"],
             instructor_id=request.form.get("instructor_id") or None,
             registrar_id=session.get("user_id"),
-            semester=request.form["semester"].strip(),
-            capacity=int(request.form["capacity"]),
-            room=request.form["room"].strip(),
+            semester=request.form.get("semester", "").strip(),
+            capacity=capacity,
+            room=request.form.get("room", "").strip(),
             days=request.form.get("days", "Sun/Tue").strip(),
             start_time=start_time,
             end_time=end_time,
         )
-
         flash("New course section added successfully.", "success")
+    except ValueError as e:
+        flash(str(e), "danger")
 
+    return redirect(url_for("section.list_sections"))
+
+
+@section_bp.route("/edit/<int:section_id>", methods=["POST"])
+@role_required("registrar")
+def update_section_time(section_id):
+    repo = RepositoryFactory.get_repository("section")
+    days = request.form.get("days", "").strip()
+    start_time = request.form.get("start_time", "").strip()
+    end_time = request.form.get("end_time", "").strip()
+
+    if not AcademicRules.is_valid_time_range(start_time, end_time):
+        flash("End time must be after start time.", "danger")
+        return redirect(url_for("section.list_sections"))
+
+    try:
+        repo.update_time(
+            section_id=section_id,
+            days=days,
+            start_time=start_time,
+            end_time=end_time,
+        )
+        flash(f"Section #{section_id} schedule updated to {days} ({start_time}-{end_time}).", "success")
     except ValueError as e:
         flash(str(e), "danger")
 

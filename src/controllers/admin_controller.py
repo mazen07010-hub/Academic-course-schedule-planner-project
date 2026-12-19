@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from repositories.repository_factory import RepositoryFactory
+from repositories.user_repository import validate_password_strength
 from controllers.auth_controller import role_required
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -38,8 +39,9 @@ def create_user():
         flash("Please provide a valid first name, last name, and university email address.", "danger")
         return redirect(url_for("admin.manage_users"))
 
-    if len(password) < 4:
-        flash("Password must be at least 4 characters.", "danger")
+    is_strong, pw_err = validate_password_strength(password)
+    if not is_strong:
+        flash(pw_err, "danger")
         return redirect(url_for("admin.manage_users"))
 
     repo = RepositoryFactory.get_repository("user")

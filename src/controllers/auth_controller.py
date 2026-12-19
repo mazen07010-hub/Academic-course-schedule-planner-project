@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from repositories.repository_factory import RepositoryFactory
+from repositories.user_repository import validate_password_strength
 from functools import wraps
 
 
@@ -76,8 +77,9 @@ def profile():
         if action == "change_password":
             current_pw = request.form.get("current_password", "")
             new_pw = request.form.get("new_password", "")
-            if len(new_pw) < 4:
-                flash("New password must be at least 4 characters.", "danger")
+            is_strong, pw_err = validate_password_strength(new_pw)
+            if not is_strong:
+                flash(pw_err, "danger")
             else:
                 ok, msg = repo.change_password(user_id, role, current_pw, new_pw)
                 flash(msg, "success" if ok else "danger")
