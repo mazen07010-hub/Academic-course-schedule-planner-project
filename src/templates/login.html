@@ -1,25 +1,34 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="card mx-auto p-4" style="max-width: 420px;">
-  <h4 class="mb-3">Login</h4>
-  <form method="POST">
-    <div class="mb-3">
-      <label>Role</label>
-      <select name="role" class="form-select">
-        <option value="student">Student</option>
-        <option value="admin">Administrator</option>
-        <option value="registrar">Registrar</option>
-      </select>
-    </div>
-    <div class="mb-3">
-      <label>Email</label>
-      <input type="email" name="email" class="form-control" required>
-    </div>
-    <div class="mb-3">
-      <label>Password</label>
-      <input type="password" name="password" class="form-control" required>
-    </div>
-    <button class="btn btn-primary w-100">Sign In</button>
-  </form>
+<div class="card" style="max-width: 520px; margin: 20px auto;">
+    <h2>Sign In</h2>
+    <form method="POST" class="form-stack">
+        <label>Account Role</label>
+        <select name="role">
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+            <option value="registrar">Registrar</option>
+            <option value="admin">Administrator</option>
+        </select>
+
+        <label>University Email</label>
+        <input type="email" name="email" placeholder="e.g. student@zewailcity.edu.eg" required>
+
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Enter password" required>
+
+        <div style="margin-top: 16px;">
+            <button type="submit">Login</button>
+        </div>
+    </form>
+
+    <hr style="margin: 22px 0; border: none; border-top: 1px solid #e5e7eb;">
+    <p style="font-size: 0.85rem; color: #4b5563;">
+        <strong>Demo Accounts (from schema.sql):</strong><br>
+        Student: <code>student@zewailcity.edu.eg</code> / <code>stud123</code><br>
+        Instructor: <code>rakha@zewailcity.edu.eg</code> / <code>inst123</code><br>
+        Registrar: <code>registrar@zewailcity.edu.eg</code> / <code>reg123</code><br>
+        Admin: <code>admin@zewailcity.edu.eg</code> / <code>admin123</code>
+    </p>
 </div>
 {% endblock %}

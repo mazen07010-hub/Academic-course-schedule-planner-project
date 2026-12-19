@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h2>User Manual &amp; Help Center</h2>
+    <p>Welcome to the <strong>Academic Course &amp; Schedule Planner</strong>. Below is a quick guide for each user role:</p>
+
+    <h3>1. Student Guide</h3>
+    <ul>
+        <li><strong>Register &amp; Verify Account:</strong> Sign up on the Register page and enter your 6-digit verification code.</li>
+        <li><strong>Timetable &amp; Registration:</strong> Search sections and click <em>Register</em>. The system automatically checks prerequisites, open seats, schedule conflicts, and your GPA-based credit hour limit.</li>
+        <li><strong>Credit Hour Limits:</strong> CGPA &ge; 3.0 &rarr; 21 cr | 2.0 &ndash; 2.99 &rarr; 18 cr | &lt; 2.0 &rarr; 12 cr (New students start at 18 cr).</li>
+        <li><strong>Transcript &amp; GPA:</strong> View all graded semesters, semester GPA, and Cumulative GPA (CGPA).</li>
+    </ul>
+
+    <h3>2. Instructor Guide</h3>
+    <ul>
+        <li>Open <strong>My Sections &amp; Grades</strong>, pick a section, enter numerical marks (0&ndash;100), and save or update grades. Letter grades and student earned credit hours update automatically.</li>
+    </ul>
+
+    <h3>3. Registrar Guide</h3>
+    <ul>
+        <li>Open <strong>Manage Sections</strong> to offer new course sections (room, days, time, capacity, instructor) or remove existing sections.</li>
+    </ul>
+
+    <h3>4. Administrator Guide</h3>
+    <ul>
+        <li>Open <strong>Manage Courses</strong> to create new courses, assign prerequisites, or delete courses.</li>
+        <li>Open <strong>Manage Users</strong> to create verified accounts (emails) for Students, Instructors, Registrars, or Administrators, and view existing accounts by role.</li>
+    </ul>
+
+    <h3>5. Account Profile</h3>
+    <ul>
+        <li>Open <strong>My Profile</strong> to view your account details and change your password. Display names are read-only and cannot be edited by users.</li>
+    </ul>
+</div>
+{% endblock %}
