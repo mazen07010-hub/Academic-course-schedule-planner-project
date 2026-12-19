@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h2>Course Sections</h2>
+    <form method="GET" class="form-row">
+        <input type="text" name="q" value="{{ search }}" placeholder="Search by course, room, or semester..." style="min-width: 280px;">
+        <button type="submit">Search</button>
+        {% if search %}
+            <a class="btn btn-secondary" href="{{ url_for('section.list_sections') }}">Clear</a>
+        {% endif %}
+    </form>
+</div>
+
+{% if session.get('role') == 'registrar' %}
+<div class="card">
+    <h3>Add New Section (FR4)</h3>
+    <form method="POST" action="{{ url_for('section.create_section') }}" class="form-row">
+        <select name="course_id" required>
+            {% for c in courses %}
+                <option value="{{ c.course_id }}">{{ c.course_name }}</option>
+            {% endfor %}
+        </select>
+        <select name="instructor_id">
+            <option value="">-- Instructor --</option>
+            {% for inst in instructors %}
+                <option value="{{ inst.instructor_id }}">{{ inst.full_name }}</option>
+            {% endfor %}
+        </select>
+        <input type="text" name="semester" value="Fall 2026" placeholder="Semester" required style="width: 120px;">
+        <input type="number" name="capacity" value="25" min="1" placeholder="Seats" required style="width: 85px;">
+        <input type="text" name="room" placeholder="Room (e.g. B205)" required style="width: 120px;">
+        <select name="days">
+            <option value="Sun/Tue">Sun/Tue</option>
+            <option value="Mon/Wed">Mon/Wed</option>
+            <option value="Thu">Thu</option>
+        </select>
+        <input type="time" name="start_time" value="10:00" required>
+        <input type="time" name="end_time" value="11:30" required>
+        <button type="submit">Add Section</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Course</th>
+                <th>Instructor</th>
+                <th>Semester</th>
+                <th>Days &amp; Time</th>
+                <th>Room</th>
+                <th>Seats (Enrolled / Cap)</th>
+                {% if session.get('role') == 'registrar' %}<th>Action</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sections %}
+            <tr>
+                <td>#{{ s.section_id }}</td>
+                <td><strong>{{ s.course_name }}</strong> ({{ s.credit_hours }} cr)</td>
+                <td>{{ s.instructor_name }}</td>
+                <td>{{ s.semester }}</td>
+                <td>{{ s.days }} | {{ s.start_time }} - {{ s.end_time }}</td>
+                <td>{{ s.room }}</td>
+                <td>{{ s.enrolled_count }} / {{ s.capacity }} ({{ s.seats_remaining }} left)</td>
+                {% if session.get('role') == 'registrar' %}
+                <td>
+                    <form method="POST" action="{{ url_for('section.delete_section', section_id=s.section_id) }}" onsubmit="return confirm('Remove this section?');">
+                        <button type="submit" class="btn-danger">Remove</button>
+                    </form>
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="8">No sections found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
