@@ -2,3 +2,4 @@ flask
 mysql-connector-python
 pytest-flask
 pytest
+werkzeug
