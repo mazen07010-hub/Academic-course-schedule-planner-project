@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h2>Official Academic Transcript</h2>
+    <p>
+        <strong>Student:</strong> {{ student.full_name }} &nbsp;|&nbsp;
+        <strong>ID:</strong> {{ student.student_id }} &nbsp;|&nbsp;
+        <strong>Email:</strong> {{ student.email }}
+    </p>
+    <div class="grid-3">
+        <div class="stat-box">
+            <div class="stat-label">Cumulative GPA (CGPA)</div>
+            <div class="stat-value">{{ cgpa if cgpa is not none else 'N/A' }}</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">Earned Credit Hours</div>
+            <div class="stat-value">{{ student.earned_credit_hours }} cr</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">Max Allowed Credit Limit (FR13)</div>
+            <div class="stat-value">{{ credit_limit }} cr / term</div>
+        </div>
+    </div>
+</div>
+
+{% for sem in semester_summaries %}
+<div class="card">
+    <h3>{{ sem.semester }} — Semester GPA: {{ sem.gpa }} ({{ sem.credits }} earned credits)</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Course Name</th>
+                <th>Credit Hours</th>
+                <th>Numerical Mark</th>
+                <th>Letter Grade</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in sem.records %}
+            <tr>
+                <td><strong>{{ r.course_name }}</strong></td>
+                <td>{{ r.credit_hours }}</td>
+                <td>{{ r.grade_mark }}</td>
+                <td><strong>{{ r.grade_letter }}</strong></td>
+                <td>
+                    <span class="badge {% if r.status == 'Passed' %}badge-pass{% else %}badge-fail{% endif %}">
+                        {{ r.status }}
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card">
+    <p>No graded courses available on your transcript yet.</p>
+</div>
+{% endfor %}
+{% endblock %}

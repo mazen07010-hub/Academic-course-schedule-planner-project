@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-3">
+    <div class="stat-box">
+        <div class="stat-label">Cumulative GPA (CGPA)</div>
+        <div class="stat-value">{{ cgpa if cgpa is not none else 'N/A' }}</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-label">Registered Credit Hours</div>
+        <div class="stat-value">{{ registered_credits }} / {{ credit_limit }} cr</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-label">Active Courses</div>
+        <div class="stat-value">{{ enrollments|length }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>My Timetable</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Course</th>
+                <th>Credits</th>
+                <th>Semester</th>
+                <th>Days</th>
+                <th>Time</th>
+                <th>Room</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in enrollments %}
+            <tr>
+                <td><strong>{{ e.course_name }}</strong></td>
+                <td>{{ e.credit_hours }}</td>
+                <td>{{ e.semester }}</td>
+                <td>{{ e.days }}</td>
+                <td>{{ e.start_time }} - {{ e.end_time }}</td>
+                <td>{{ e.room }}</td>
+                <td><span class="badge badge-enrolled">{{ e.status }}</span></td>
+                <td>
+                    <form method="POST" action="{{ url_for('registration.drop', enrollment_id=e.enrollment_id) }}">
+                        <button type="submit" class="btn-danger">Drop</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8">No courses currently registered. Register from the available sections below.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Search &amp; Register for Course Sections</h2>
+    <form method="GET" class="form-row">
+        <input type="text" name="q" value="{{ search }}" placeholder="Search course, room, or semester..." style="min-width: 280px;">
+        <button type="submit">Search</button>
+        {% if search %}
+            <a class="btn btn-secondary" href="{{ url_for('registration.timetable') }}">Clear</a>
+        {% endif %}
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Section</th>
+                <th>Course</th>
+                <th>Credits</th>
+                <th>Instructor</th>
+                <th>Semester</th>
+                <th>Schedule</th>
+                <th>Room</th>
+                <th>Available Seats</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sections %}
+            <tr>
+                <td>#{{ s.section_id }}</td>
+                <td><strong>{{ s.course_name }}</strong></td>
+                <td>{{ s.credit_hours }}</td>
+                <td>{{ s.instructor_name }}</td>
+                <td>{{ s.semester }}</td>
+                <td>{{ s.days }} {{ s.start_time }}-{{ s.end_time }}</td>
+                <td>{{ s.room }}</td>
+                <td>{{ s.seats_remaining }} / {{ s.capacity }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('registration.enroll', section_id=s.section_id) }}">
+                        <button type="submit">Register</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9">No matching sections found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
